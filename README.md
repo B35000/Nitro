@@ -27,40 +27,29 @@ Once all the dependencies are installed, youll need to declare a `.env` file wit
 SECRET_KEY=eeeeeArPOmnFJlPgAyT2x7IXU4YIMHekKyL0geeeee
 ```
 
-Thats 32 random characters with five leading and trailing `e` characters. E5 expects the secret key to look like this while setting it in the app.
-
-Also, inside the `.env` file you need to specify the private key and certificate to be uesd by the server to encrypt traffic to and from the server since it uses https exclusively. In the `.env` file, specify a link to the key using a variable called `PRIVATE_KEY_RESOURCE` and a link to the certificate file using a variable called `CERTIFICATE_RESOURCE`:
-
+In truth you can configure your secret key to be anything you want, there isn't a particular way it should look. Other `.env` values you should set include:
 ```
-PRIVATE_KEY_RESOURCE=/etc/letsencrypt/live/api.mydomain.com/privkey.pem
-CERTIFICATE_RESOURCE=/etc/letsencrypt/live/api.mydomain.com/fullchain.pem
-```
-
-These certificates can be obtained using the certbot command. Then, in the `.env` you also need to declare the port number you will be using for the server. This should be port `443`:
-
-```
-HTTPS_PORT=443
+SECRET_KEY
+ENDPOINT_URL
+EXCHANGE_RATES_KEY
+EMAIL_ADDRESS
+VAPID_PUBLIC_KEY
+VAPID_PRIVATE_KEY
+COINGECKO_API_KEY
 ```
 
-Finally, youll need to specify in the `.env` if you want the node to automatically renew your certificate and to enable endpoint updates. If these are unset, they will default to false:
-
-```
-AUTO_CERTIFICATE_RENEWAL=true
-ENPOINT_UPDATES_ENABLED=true
-```
-
-Once this is done, you can start the node by running `pm2 start server.js --no-daemon` if youre using [pm2](https://pm2.io) or `node server.js` if youre debugging.
+These values can be obtained from their respective service providers, as well as values you create on your own. Once this is done, you can start the node by running `sudo pm2 start server.cjs --kill-timeout 20000` if youre using [pm2](https://pm2.io) or `node server.js` if youre debugging. The server runs on port 3000 by default, so if you're configuring nginx to expose it to e, you need to configure it with value.  
 
 ### Managing the API
 
-When the node is started, youll need to obtain the nodes backup key to set it up via [E5](https://b35000.github.io/E5UI/) in the Nitro module. When setting up a new Nitro, youll be required to specify the nodes backup key.
+When the node is started, youll need to obtain the nodes backup key to set it up via [E5](https://page.twentythreeinreverse.com) in the Nitro module. When setting up a new Nitro, youll be required to specify the nodes backup key.
 
 ### Configuring the API
 
-The node can be directly configured and managed via [E5](https://b35000.github.io/E5UI/). All the necessary enpoints and configuration options have been set up on the client side so if you wish to configure storage options for instance, you can do so via [E5](https://b35000.github.io/E5UI/) directly.
+The node can be directly configured and managed via [E5](https://page.twentythreeinreverse.com). All the necessary enpoints and configuration options have been set up on the client side so if you wish to configure storage options for instance, you can do so via [E5](https://page.twentythreeinreverse.com) directly.
 
 ### License
 
-E5 Content Accelerator Network is released under the terms of the General Public License (GPL). See the LICENSE file for details.
+E5 Indexer Network is released under the terms of the General Public License (GPL). See the LICENSE file for details.
 
 Copyright © 2024 - Present, Bry Onyoni.

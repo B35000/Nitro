@@ -16,54 +16,53 @@
 // OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 // FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 // IN THE SOFTWARE.
-require('dotenv').config();
-const { Web3 } = require('web3');
-const express = require('express');
-const crypto = require('crypto');
-const cors = require('cors');
-const fs = require("fs");
-var bigInt = require("big-integer");
-var https = require('https');
-const os = require("os");
-const checkDiskSpace = require("check-disk-space").default;
-const mime = require("mime-types");
-const { Worker } = require('worker_threads');
-const { exec } = require('child_process');
-const path = require('path');
-// const CryptoJS = require("crypto-js");
-const nacl = require("tweetnacl");
-const { Server } = require('socket.io')
-const { io } = require("socket.io-client");
-const { createServer } = require('http');
-const webpush = require('web-push');
-const fs_promises = require('fs/promises');
+require('dotenv').config();/* required for handling your private .env values. */
+const { Web3 } = require('web3');/* required for connecting to ethereum classic and its clones. */
+const express = require('express');/* required for exposing endpoints to make api calls. */
+const crypto = require('crypto');/* required for performing cryptographic calculations and funcitons. */
+const cors = require('cors');/* required for configuring cors. */
+const fs = require("fs");/* required for performing file reads and writes. */
+var bigInt = require("big-integer");/* required for handling calculations involving large numbers. */
+var https = require('https');/* DEPRECATED: required for hosting app in secure contexts */
+const os = require("os");/* required for reading stats about the indexer's process in the os */
+const checkDiskSpace = require("check-disk-space").default;/* required for checking storage capacity available for writing files */
+const mime = require("mime-types");/* required for resolving file extensions to their respective mime types */
+const { Worker } = require('worker_threads');/* required for spooling up a separate worker thread and for performing background processes. */
+const { exec } = require('child_process');/* required for executing os commands */
+const path = require('path');/* required for obtaining relative path of program files */
+const nacl = require("tweetnacl");/* required for performing encryption work with calls and responses in insecure contexts */
+const { Server } = require('socket.io')/* required for running socket services */
+const { io } = require("socket.io-client");/* required for connecting to socket services on other indexers */
+const { createServer } = require('http');/* required for starting server process */
+const webpush = require('web-push');/* required for performing push notifications to registered users of e */
+const fs_promises = require('fs/promises');/* required for writing files in server's filesystem */
 
 
-const app = express();
-app.use(cors());
-app.use(express.json({ limit: "100gb" }));
-const version = '1.3'
+const app = express();/* initialize an express instance to host endpoints */
+app.use(cors());/* enable cors */
+app.use(express.json({ limit: "100gb" }));/* limit express to 100gb upload download sizes */
+const version = '1.3'/* app version */
 
-const SECRET = process.env.SECRET_KEY;
-const PRIVATE_KEY_RESOURCE = process.env.PRIVATE_KEY_RESOURCE
-const CERTIFICATE_RESOURCE = process.env.CERTIFICATE_RESOURCE
-const HTTPS_PORT = process.env.HTTPS_PORT
-const AUTO_CERTIFICATE_RENEWAL_ENABLED = process.env.AUTO_CERTIFICATE_RENEWAL == null ? false : (process.env.AUTO_CERTIFICATE_RENEWAL == 'true'); // <---- change this to false if you dont want auto renewal of https certificates using certbot
-const ENPOINT_UPDATES_ENABLED = process.env.ENPOINT_UPDATES_ENABLED == null ? false : (process.env.ENPOINT_UPDATES_ENABLED == 'true'); // <---- change this to false if you prefer manually updating your node
+const SECRET = process.env.SECRET_KEY;/* secret key for authenticating system admin */
+const PRIVATE_KEY_RESOURCE = process.env.PRIVATE_KEY_RESOURCE/* LEGACY */
+const CERTIFICATE_RESOURCE = process.env.CERTIFICATE_RESOURCE/* LEGACY */
+const HTTPS_PORT = process.env.HTTPS_PORT/* LEGACY */
+const AUTO_CERTIFICATE_RENEWAL_ENABLED = process.env.AUTO_CERTIFICATE_RENEWAL == null ? false : (process.env.AUTO_CERTIFICATE_RENEWAL == 'true'); /* LEGACY */
+const ENPOINT_UPDATES_ENABLED = process.env.ENPOINT_UPDATES_ENABLED == null ? false : (process.env.ENPOINT_UPDATES_ENABLED == 'true'); /* LEGACY */
 const ENDPOINT_URL = process.env.ENDPOINT_URL // <---- set this value to be the domain for this node.
-var logStream;
-var sync_block_number = 0;
-var server_public_key = null;
-const privacy_address = '0xdC97d6dD8FF673f2A9D7569AcBb0A5df22f70276';
-var server_keys = null;
-const EMAIL_ADDRESS_RESOURCE = process.env.EMAIL_ADDRESS
-const VAPID_PUBLIC_KEY_RESOURCE = process.env.VAPID_PUBLIC_KEY
-const VAPID_PRIVATE_KEY_RESOURCE = process.env.VAPID_PRIVATE_KEY
+var logStream;/* for handling program logs and error reports */
+var sync_block_number = 0;/* block height of classic */
+var server_public_key = null;/* public key used to encrypt data on the side of e */
+const privacy_address = '0xdC97d6dD8FF673f2A9D7569AcBb0A5df22f70276';/* e's privacy address */
+var server_keys = null;/* keys used to encrypt and decrypt data sent from e */
+const EMAIL_ADDRESS_RESOURCE = process.env.EMAIL_ADDRESS/* vapid email */
+const VAPID_PUBLIC_KEY_RESOURCE = process.env.VAPID_PUBLIC_KEY/* vapid public key */
+const VAPID_PRIVATE_KEY_RESOURCE = process.env.VAPID_PRIVATE_KEY/* vapid private key */
 
-const ORIGIN = 'https://page.twentythreeinreverse.com';
-const CACHE_ROOT = path.join(__dirname, 'site-cache');
+const ORIGIN = 'https://page.twentythreeinreverse.com';/* webapp sync domain */
+const CACHE_ROOT = path.join(__dirname, 'site-cache');/*  */
 const POINTER_FILE = path.join(CACHE_ROOT, 'current.json');
-const POLL_MS = 12 * 60 * 60 * 1000;
+const POLL_MS = 12 * 60 * 60 * 1000;/* frequency to check for changes and updates on sync domain */
 
 
 
@@ -129,6 +128,7 @@ var data = {
   'cold_storage_entry_file_pointers_records':[],
 }
 
+/* E5 contract abis */
 const E5_CONTRACT_ABI = [
     { "inputs": [], "stateMutability": "nonpayable", "type": "constructor" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "uint256", "name": "p2", "type": "uint256" }, { "indexed": true, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" } ], "name": "e1", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": true, "internalType": "address", "name": "p3", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p7", "type": "uint256" } ], "name": "e2", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p2", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" } ], "name": "e3", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p7", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p8", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p9", "type": "uint256" }, { "indexed": false, "internalType": "address", "name": "p10", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p11", "type": "uint256" } ], "name": "e4", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "string", "name": "p2", "type": "string" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" } ], "name": "e5", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": true, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" } ], "name": "e6", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "address", "name": "p1", "type": "address" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "address[7]", "name": "p5", "type": "address[7]" } ], "name": "e7", "type": "event" }, { "inputs": [ { "internalType": "uint256[2]", "name": "p1", "type": "uint256[2]" }, { "internalType": "address[][]", "name": "p2", "type": "address[][]" }, { "internalType": "uint256[][][]", "name": "p3", "type": "uint256[][][]" }, { "internalType": "string[][][]", "name": "p4", "type": "string[][][]" } ], "name": "e", "outputs": [], "stateMutability": "payable", "type": "function" }, { "inputs": [ { "internalType": "address", "name": "p1", "type": "address" }, { "internalType": "uint256[2]", "name": "p2", "type": "uint256[2]" } ], "name": "f145", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256", "name": "v1", "type": "uint256" } ], "name": "f147", "outputs": [ { "internalType": "uint256", "name": "", "type": "uint256" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "address[7]", "name": "p1", "type": "address[7]" }, { "internalType": "uint256[][][]", "name": "p2", "type": "uint256[][][]" }, { "internalType": "uint256[][]", "name": "p3", "type": "uint256[][]" }, { "internalType": "string[][]", "name": "p4", "type": "string[][]" }, { "internalType": "uint256[]", "name": "p5", "type": "uint256[]" } ], "name": "f157", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" }, { "internalType": "address[]", "name": "p2", "type": "address[]" }, { "internalType": "uint256", "name": "p3", "type": "uint256" } ], "name": "f167", "outputs": [ { "internalType": "uint256[]", "name": "", "type": "uint256[]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "address[7]", "name": "p1", "type": "address[7]" } ], "name": "f2023", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f206", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f280", "outputs": [ { "internalType": "uint256[]", "name": "v1", "type": "uint256[]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f287", "outputs": [ { "internalType": "uint256[4][]", "name": "v1", "type": "uint256[4][]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "uint256", "name": "p1", "type": "uint256" } ], "name": "f289", "outputs": [ { "internalType": "address", "name": "", "type": "address" } ], "stateMutability": "view", "type": "function" }, { "inputs": [], "name": "f5300g", "outputs": [ { "internalType": "uint256", "name": "", "type": "uint256" } ], "stateMutability": "view", "type": "function" }
 ];
@@ -152,7 +152,7 @@ const H52_CONTRACT_ABI = [
 ]
 
 
-
+/* E5 contract abis on the newer version of e */
 const E5_CONTRACT_ABI_NEW = [
   { "inputs": [], "stateMutability": "nonpayable", "type": "constructor" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "uint256", "name": "p2", "type": "uint256" }, { "indexed": true, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" } ], "name": "e1", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": true, "internalType": "address", "name": "p3", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p7", "type": "uint256" } ], "name": "e2", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p2", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" } ], "name": "e3", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p7", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p8", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p9", "type": "uint256" }, { "indexed": false, "internalType": "address", "name": "p10", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p11", "type": "uint256" } ], "name": "e4", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "string", "name": "p2", "type": "string" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" } ], "name": "e5", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "uint256", "name": "p1", "type": "uint256" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": true, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p5", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p6", "type": "uint256" } ], "name": "e6", "type": "event" }, { "anonymous": false, "inputs": [ { "indexed": true, "internalType": "address", "name": "p1", "type": "address" }, { "indexed": true, "internalType": "address", "name": "p2", "type": "address" }, { "indexed": false, "internalType": "uint256", "name": "p3", "type": "uint256" }, { "indexed": false, "internalType": "uint256", "name": "p4", "type": "uint256" }, { "indexed": false, "internalType": "address[7]", "name": "p5", "type": "address[7]" } ], "name": "e7", "type": "event" }, { "inputs": [ { "internalType": "uint256[2]", "name": "p1", "type": "uint256[2]" }, { "internalType": "address[][]", "name": "p2", "type": "address[][]" }, { "internalType": "uint256[][][]", "name": "p3", "type": "uint256[][][]" }, { "internalType": "string[][][]", "name": "p4", "type": "string[][][]" } ], "name": "e", "outputs": [], "stateMutability": "payable", "type": "function" }, { "inputs": [ { "internalType": "address", "name": "p1", "type": "address" }, { "internalType": "uint256[2]", "name": "p2", "type": "uint256[2]" } ], "name": "f145", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256", "name": "v1", "type": "uint256" } ], "name": "f147", "outputs": [ { "internalType": "uint256", "name": "", "type": "uint256" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "address[7]", "name": "p1", "type": "address[7]" }, { "internalType": "uint256[][][]", "name": "p2", "type": "uint256[][][]" }, { "internalType": "uint256[][]", "name": "p3", "type": "uint256[][]" }, { "internalType": "string[][]", "name": "p4", "type": "string[][]" }, { "internalType": "uint256[]", "name": "p5", "type": "uint256[]" } ], "name": "f157", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" }, { "internalType": "address[]", "name": "p2", "type": "address[]" }, { "internalType": "uint256", "name": "p3", "type": "uint256" } ], "name": "f167", "outputs": [ { "internalType": "uint256[]", "name": "", "type": "uint256[]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "address[7]", "name": "p1", "type": "address[7]" } ], "name": "f2023", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f206", "outputs": [], "stateMutability": "nonpayable", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f280", "outputs": [ { "internalType": "uint256[]", "name": "v1", "type": "uint256[]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "uint256[]", "name": "p1", "type": "uint256[]" } ], "name": "f287", "outputs": [ { "internalType": "uint256[4][]", "name": "v1", "type": "uint256[4][]" }, { "internalType": "address[]", "name": "v2", "type": "address[]" } ], "stateMutability": "view", "type": "function" }, { "inputs": [ { "internalType": "uint256", "name": "p1", "type": "uint256" } ], "name": "f289", "outputs": [ { "internalType": "address", "name": "", "type": "address" } ], "stateMutability": "view", "type": "function" } 
 ]
@@ -200,7 +200,7 @@ var hash_count = 0/* number of ipfs hashes being tracked */
 var load_count = 0/* number of ipfs hashes loaded by the node */
 var app_key = `e`/* app key */
 var pointer_data = {}
-var beacon_chain_link = `https://tunnel.twentythreeinreverse.com`
+var beacon_chain_link = `https://server.twentythreeinreverse.com`
 var staged_ecids = {}
 var failed_ecids = {'in':[], 'nf':[], 'ni':[], 'ar':[]}
 var file_data_steams = {}
@@ -258,6 +258,7 @@ const inflight = new Map();
 //   return ciphertext
 // }
 
+/* function responsible for encrypting a given string using a provided password */
 async function encrypt_secure_data(text, password){
   const iv = crypto.getRandomValues(new Uint8Array(12)); // AES-GCM needs 12-byte IV
   const key = await get_key_from_password(password, 'f');
@@ -277,6 +278,7 @@ async function encrypt_secure_data(text, password){
   return uint8ToBase64(result); // return as base64 string
 }
 
+/* function responsible for decrypting a given string using its required password */
 async function decrypt_secure_data(encrypted, password){
   const data = base64ToUint8(encrypted);
   const iv = data.slice(0, 12);
@@ -1716,11 +1718,17 @@ function manual_rewrite(){
   data['E25']['url'] = 0
 }
 
+function manual_rewrite2(){
+  data['E35']['web3'] = ['https://0xrpc.io/etc', 'https://rpc.etcmc.xyz', 'https://geth-at.etc-network.info']
+  data['E35']['url'] = 0
+}
+
 async function check_and_set_default_rpc(e5){
   if(data[e5]['url'] == null){
-    if(e5 == 'E25') manual_rewrite()
+    if(e5 == 'E25') manual_rewrite();
     return;
   } 
+  // if(e5 == 'E35') manual_rewrite2();
   const web3_url = data[e5]['web3'][data[e5]['url']]
   const web3 = new Web3(web3_url);
 
@@ -10042,40 +10050,6 @@ async function begin_translation_work(payload, direction){
   return working_result;
 }
 
-// async function begin_translation_work2(payload){
-//   if(payload.length == 0) return []
-//   const working_payload = []
-//   const working_payload = []
-//   const working_result = []
-//   const index_mapping = {}
-//   const hashes = []
-//   payload.forEach((element, index) => {
-//     const hash = hash_my_data(JSON.stringify(element))
-//     if(cached_translations[hash] != null){
-//       working_result.push(cached_translations[hash]['data'])
-//       cached_translations[hash]['time'] = Date.now()
-//     }else{
-//       index_mapping[working_payload.length] = index
-//       working_payload.push(element)
-//       working_result.push('e')
-//     }
-//     hashes.push(hash)
-//   });
-//   const mini_translate = require('./mini_translate.cjs')
-//   const results = await mini_translate.translateBatchInBrowser(working_payload);
-//   results.forEach((element, index) => {
-//     const original_index = index_mapping[index]
-//     working_result[original_index] = element
-//     const original_element = payload[original_index];
-//     const hash = hashes[original_index]
-//     cached_translations[hash] = {
-//       'data':element,
-//       'time': Date.now()
-//     }
-//   });
-//   return working_result;
-// }
-
 function clear_old_translated_objects(){
   const MAX_SIZE_MB = 135;
   let currentSize = get_object_size_in_mbs(cached_translations);
@@ -13097,7 +13071,6 @@ app.post(`/${endpoint_info['bulk_translate']}/:privacy_signature`, async (req, r
   }
   try{
     const results = await begin_translation_work(payload, direction)
-    // const results2 = await begin_translation_work2(payload2)
     const obj = {
       message: 'translation performed successfully',
       data: results,

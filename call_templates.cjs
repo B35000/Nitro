@@ -1,4 +1,4 @@
-async function get_address_prepurchase_balance(){    
+async function get_address_prepurchase_balance(){
     const arg_obj = {
 		'address':'0x5d46A8A983871a2e7Db2266385F5ab462d38B0d4',
 		'contract_id':1249, 
@@ -29,7 +29,6 @@ async function get_address_prepurchase_balance(){
         console.log("error", error)
 	}
 }
-
 
 async function token_price(){
 	const starting_time = 0;/* from which date and time the price info is being requested */
@@ -72,6 +71,15 @@ async function token_price(){
         console.log("error", error)
 	}
 }
+
+
+
+
+
+
+
+
+
 
 (async () => {
   await token_price();
