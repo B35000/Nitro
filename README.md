@@ -4,20 +4,7 @@ This is the official repository for the Nitro E5 Content Accelerator Network. Th
 
 ### Getting Started
 
-You will need [node](https://nodejs.org/) and [npm](https://www.npmjs.com/) installed on your computer for this to work. After downloading and unzipping the project, run `npm install` to install all the packages that are used. Alternatively, install them individually by running the following commands:
-
-```
-npm install express web3 crypto-js
-npm install pm2@latest -g
-npm installl big-integer
-npm install crypto
-npm install os
-npm install check-disk-space
-npm install mime-types
-npm install dotenv
-```
-
-[pm2](https://pm2.io) is used for the projects node runtime process management and tracking.
+You will need [deno](https://deno.com/) installed on your computer for this to work. After downloading and unzipping the project, run `deno install` to install all the packages that are used. [pm2](https://pm2.io) is used for the projects deno runtime process management and tracking.
 
 ### Running the project
 
@@ -38,11 +25,11 @@ VAPID_PRIVATE_KEY
 COINGECKO_API_KEY
 ```
 
-These values can be obtained from their respective service providers, as well as values you create on your own. Once this is done, you can start the node by running `sudo pm2 start server.cjs --kill-timeout 20000` if youre using [pm2](https://pm2.io) or `node server.js` if youre debugging. The server runs on port 3000 by default, so if you're configuring nginx to expose it to e, you need to configure it with value.  
+These values can be obtained from their respective service providers, as well as values you create on your own. Once this is done, you can start the node by running `sudo pm2 start ecosystem.config.cjs` if youre using [pm2](https://pm2.io) or `deno server.cjs` if youre debugging. The server runs on port 3000 by default, so if you're configuring nginx to expose it to e, you need to configure it with value.  
 
 ### Managing the API
 
-When the node is started, youll need to obtain the nodes backup key to set it up via [E5](https://page.twentythreeinreverse.com) in the Nitro module. When setting up a new Nitro, youll be required to specify the nodes backup key.
+When the node is started, youll need to obtain the nodes backup key to set it up via [E5](https://page.twentythreeinreverse.com) in the Indexer module. When setting up a new Indexer, youll be required to specify the nodes backup key.
 
 ### Configuring the API
 
